@@ -246,7 +246,12 @@
     <div class="cap">Which bucket?</div>
     <div class="chips" id="bucketChips"></div>
     <div class="amt-display"><span class="cur">€</span><span id="amtVal">0</span></div>
-    <div id="catBlock"><div class="cap">Category</div><div class="chips" id="catChips"></div></div>
+    <div id="catBlock"><div class="cap">Category</div><div class="chips" id="catChips"></div>
+      <div class="cap">Name (optional)</div>
+      <input id="exName" class="fld" placeholder="e.g. Costco, Skincare" autocomplete="off">
+      <div class="cap">Date</div>
+      <input id="exDate" class="fld" type="date">
+    </div>
     <div id="fixedBlock" style="display:none">
       <div class="cap">Name</div>
       <input id="fxName" class="fld" placeholder="e.g. Rent, Netflix" autocomplete="off">
@@ -692,7 +697,7 @@
     var st=streak(); document.getElementById('nsStreak').innerHTML = (isCurMonth()&&st>1)?(ic('sparkle','#C46A4A',12)+' '+st+'-day streak'):'';
     var grid=document.getElementById('nsGrid'); grid.innerHTML='';
     if(mine.length===0){ grid.innerHTML='<span class="ns-empty">No stickers this month'+(isCurMonth()?' — earn your first today ':' ')+(isCurMonth()?ic('coin','#C46A4A',13):'')+'</span>'; }
-    mine.forEach(function(d){ var s=document.createElement('div'); s.className='sticker'+(d===justEarned?' pop':''); s.innerHTML=ic(stMotif(d), stColor(d), 18); s.title=fmtDate(d); grid.appendChild(s); });
+    mine.forEach(function(d){ var s=document.createElement('div'); s.className='sticker'+(d===justEarned?' pop':''); s.innerHTML=ic(stMotif(d), stColor(d), 18); s.title=fmtDate(d)+' — tap to remove'; s.style.cursor='pointer'; s.setAttribute('data-nsdel', d); grid.appendChild(s); });
     justEarned=null;
     var btn=document.getElementById('nsBtn'), msg=document.getElementById('nsMsg');
     if(!isCurMonth()){ btn.className='ns-btn blocked'; btn.textContent='Only on the current day'; msg.textContent='Jump to '+MONTHS[M].slice(0,3)+' '+Y+' to earn stickers.'; }
@@ -834,7 +839,7 @@
   function daysUntil(dueDay){ var d=new Date(Y,M,dueDay), t=new Date(Y,M,today.getDate()); if(d<t){ d=new Date(Y,M+1,dueDay); } return Math.round((d-t)/86400000); }
 
   var draft={amount:'0', cat:'Groceries', bucket:'variable'};
-  function openSheet(preBucket){ draft={amount:'0', cat:'Groceries', bucket:preBucket||'variable'}; document.getElementById('fxName').value=''; document.getElementById('fxDay').value='1'; document.getElementById('fxHint').style.display='none'; buildBucketChips(); buildChips(); buildKeys(); updateSheetMode(); syncSheet(); document.getElementById('sheetBg').classList.add('open'); }
+  function openSheet(preBucket){ draft={amount:'0', cat:'Groceries', bucket:preBucket||'variable'}; document.getElementById('fxName').value=''; document.getElementById('fxDay').value='1'; document.getElementById('fxHint').style.display='none'; document.getElementById('exName').value=''; document.getElementById('exDate').value=iso(VY,VM, isCurMonth()?today.getDate():1); buildBucketChips(); buildChips(); buildKeys(); updateSheetMode(); syncSheet(); document.getElementById('sheetBg').classList.add('open'); }
   function closeSheet(){ document.getElementById('sheetBg').classList.remove('open'); }
   function updateSheetMode(){ var fx=draft.bucket==='fixed'; document.getElementById('catBlock').style.display=fx?'none':'block'; document.getElementById('fixedBlock').style.display=fx?'block':'none'; }
   function buildBucketChips(){ var w=document.getElementById('bucketChips'); w.innerHTML=''; ['fixed','variable','personal','business'].forEach(function(key){ var b=bk(key); var el=document.createElement('button'); el.className='chip'+(key===draft.bucket?' on':''); el.innerHTML=ic(b.icon, key===draft.bucket?'#C46A4A':b.color, 15)+b.name; el.onclick=function(){ draft.bucket=key; buildBucketChips(); updateSheetMode(); }; w.appendChild(el); }); }
@@ -847,7 +852,7 @@
       var nm=(document.getElementById('fxName').value||'').trim(); if(!nm){ document.getElementById('fxHint').style.display='block'; document.getElementById('fxName').focus(); return; }
       var day=parseInt(document.getElementById('fxDay').value,10); if(!(day>=1&&day<=31)) day=1;
       S.fixed.push({id:id(), name:nm, amount:amt, dueDay:day, paid:false});
-    } else { S.expenses.push({id:id(), name:draft.cat, amount:amt, cat:draft.cat, bucket:draft.bucket, date:todayISO()}); }
+    } else { var enm=(document.getElementById('exName').value||'').trim(); var edt=document.getElementById('exDate').value||iso(VY,VM,isCurMonth()?today.getDate():1); S.expenses.push({id:id(), name:enm||draft.cat, amount:amt, cat:draft.cat, bucket:draft.bucket, date:edt}); }
     save(); closeSheet(); render(); }
 
   var askCb=null;
@@ -877,6 +882,7 @@
   document.getElementById('askBg').onclick=function(e){ if(e.target.id==='askBg') askClose(); };
   document.getElementById('askInput').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('askSave').click(); } });
   document.getElementById('nsBtn').onclick=toggleNoSpend;
+  document.getElementById('nsGrid').onclick=function(e){ var el=e.target.closest('[data-nsdel]'); if(el){ var d=el.getAttribute('data-nsdel'); S.nospend=S.nospend.filter(function(x){return x!==d;}); save(); render(); } };
   document.getElementById('cal').onclick=function(e){ var d=e.target.closest('[data-day]'); if(d){ SELDAY=+d.getAttribute('data-day'); renderCal(); } };
   document.getElementById('navBudget').onclick=function(){ setPage('budget'); };
   document.getElementById('navKitchen').onclick=function(){ setPage('kitchen'); };
