@@ -108,7 +108,7 @@
   .nav button.on{ color:var(--accent); }
   .sheet-bg{ position:fixed; inset:0; background:rgba(45,42,28,.4); display:none; align-items:flex-end; z-index:60; }
   .sheet-bg.open{ display:flex; }
-  .sheet{ background:var(--bg); width:100%; max-width:440px; margin:0 auto; border-radius:24px 24px 0 0; padding:18px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet{ background:var(--bg); width:100%; max-width:440px; margin:0 auto; border-radius:24px 24px 0 0; padding:18px 16px calc(20px + env(safe-area-inset-bottom)); max-height:92vh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   .sheet h3{ font-size:16px; text-align:center; margin-bottom:14px; }
   .sheet .cap{ font-size:11px; color:var(--sub); text-align:center; margin:2px 0 6px; }
   .amt-display{ text-align:center; font-size:38px; font-weight:700; letter-spacing:-1px; margin:2px 0 12px; }
@@ -364,9 +364,11 @@
   function viewKey(){ return mkey(VY,VM); }
   function curKey(){ return mkey(Y,M); }
   function isCurMonth(){ return VY===Y && VM===M; }
-  function fPaidFor(f,key){ return (f.paidMonths||[]).indexOf(key)>=0; }
+  // Fixed costs are recurring: paid (committed) by default every month, so they carry forward.
+  // Exceptions (months you want to mark unpaid) are stored per-item in unpaidMonths.
+  function fPaidFor(f,key){ return (f.unpaidMonths||[]).indexOf(key) < 0; }
   function fPaid(f){ return fPaidFor(f, viewKey()); }
-  function toggleFixedPaid(f){ var kk=viewKey(); if(!f.paidMonths) f.paidMonths=[]; var i=f.paidMonths.indexOf(kk); if(i>=0) f.paidMonths.splice(i,1); else f.paidMonths.push(kk); }
+  function toggleFixedPaid(f){ var kk=viewKey(); if(!f.unpaidMonths) f.unpaidMonths=[]; var i=f.unpaidMonths.indexOf(kk); if(i>=0) f.unpaidMonths.splice(i,1); else f.unpaidMonths.push(kk); }
 
   function seed(){
     var exp=[
@@ -390,15 +392,14 @@
       exp.push({id:id(), name:'Subscriptions', amount:43, cat:'Subscription', bucket:'business', date:iso(py,pm,5)});
       exp.push({id:id(), name:'Ads', amount:25+((k*11)%50), cat:'Other', bucket:'business', date:iso(py,pm,15)});
     }
-    var pmAll=[]; for(var j=1;j<=11;j++){ var dd=new Date(Y,M-j,1); pmAll.push(mkey(dd.getFullYear(),dd.getMonth())); }
     var ck=mkey(Y,M);
     var fixed=[
-      {id:id(), name:'Rent', amount:1200, dueDay:1, paidMonths:pmAll.concat([ck])},
-      {id:id(), name:'Utilities', amount:95, dueDay:5, paidMonths:pmAll.concat([ck])},
-      {id:id(), name:'Netflix', amount:13, dueDay:11, paidMonths:pmAll.concat([ck])},
-      {id:id(), name:'Phone bill', amount:45, dueDay:30, paidMonths:pmAll.slice()},
-      {id:id(), name:'Insurance', amount:130, dueDay:15, paidMonths:pmAll.slice()},
-      {id:id(), name:'Gym', amount:39, dueDay:5, paidMonths:pmAll.slice()}
+      {id:id(), name:'Rent', amount:1200, dueDay:1, unpaidMonths:[]},
+      {id:id(), name:'Utilities', amount:95, dueDay:5, unpaidMonths:[]},
+      {id:id(), name:'Netflix', amount:13, dueDay:11, unpaidMonths:[]},
+      {id:id(), name:'Phone bill', amount:45, dueDay:30, unpaidMonths:[ck]},
+      {id:id(), name:'Insurance', amount:130, dueDay:15, unpaidMonths:[ck]},
+      {id:id(), name:'Gym', amount:39, dueDay:5, unpaidMonths:[ck]}
     ];
     return {
       budget:900,
@@ -453,7 +454,7 @@
     if(!S.savings) S.savings=sd.savings; if(!S.savingsGoals) S.savingsGoals=sd.savingsGoals; if(!S.budgets) S.budgets=sd.budgets;
     if(!S.acctNo) S.acctNo=sd.acctNo; if(!S.catBudgets) S.catBudgets=sd.catBudgets;
     (S.expenses||[]).forEach(function(e){ if(!e.bucket) e.bucket='variable'; });
-    (S.fixed||[]).forEach(function(f){ if(!f.paidMonths){ f.paidMonths = f.paid ? [curKey()] : []; if('paid' in f) delete f.paid; } });
+    (S.fixed||[]).forEach(function(f){ if(!f.unpaidMonths){ f.unpaidMonths = []; if('paidMonths' in f) delete f.paidMonths; if('paid' in f) delete f.paid; } });
     save(); }
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 
@@ -851,7 +852,7 @@
     if(draft.bucket==='fixed'){
       var nm=(document.getElementById('fxName').value||'').trim(); if(!nm){ document.getElementById('fxHint').style.display='block'; document.getElementById('fxName').focus(); return; }
       var day=parseInt(document.getElementById('fxDay').value,10); if(!(day>=1&&day<=31)) day=1;
-      S.fixed.push({id:id(), name:nm, amount:amt, dueDay:day, paid:false});
+      S.fixed.push({id:id(), name:nm, amount:amt, dueDay:day, unpaidMonths:[]});
     } else { var enm=(document.getElementById('exName').value||'').trim(); var edt=document.getElementById('exDate').value||iso(VY,VM,isCurMonth()?today.getDate():1); S.expenses.push({id:id(), name:enm||draft.cat, amount:amt, cat:draft.cat, bucket:draft.bucket, date:edt}); }
     save(); closeSheet(); render(); }
 
